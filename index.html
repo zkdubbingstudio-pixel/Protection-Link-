@@ -13,7 +13,6 @@
       --muted: #9ca3af;
       --accent: #38bdf8;
       --green: #22c55e;
-      --warn: #f59e0b;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; }
@@ -44,7 +43,6 @@
       font-size: 52px;
       font-weight: 800;
       color: var(--accent);
-      letter-spacing: 1px;
     }
     .btn {
       display: inline-block;
@@ -57,14 +55,8 @@
       font-size: 15px;
       text-decoration: none;
     }
-    .status {
-      margin-top: 14px;
-      font-size: 12px;
-      color: var(--muted);
-      min-height: 18px;
-    }
+    .status { margin-top: 14px; font-size: 12px; color: var(--muted); }
     .err { color: var(--danger); }
-    .ok { color: var(--green); }
   </style>
 </head>
 <body>
@@ -77,14 +69,12 @@
   </main>
 
   <script>
-    // APNE VALUES YAHAN UPDATE KARO
     const BOT_USERNAME = "YourBotUsername"; // bina @ ke
     const API_URL = "https://your-bot-service.onrender.com"; // trailing slash nahi
 
     const params = new URLSearchParams(window.location.search);
     const mode = params.get("mode");
     const token = (params.get("id") || "").trim();
-    const rawShort = params.get("url") || "";
 
     const titleEl = document.getElementById("title");
     const descEl = document.getElementById("desc");
@@ -92,56 +82,38 @@
     const actionEl = document.getElementById("action");
     const statusEl = document.getElementById("status");
 
-    function isSafeUrl(url) {
-      try {
-        const u = new URL(url);
-        return u.protocol === "https:" || u.protocol === "http:";
-      } catch {
-        return false;
-      }
-    }
-
     function pingHealth() {
       fetch(`${API_URL}/health`, { mode: "cors", cache: "no-store" }).catch(() => {});
     }
 
-    async function markOpened(tok) {
+    async function fetchShortenerAndMark(tok) {
       const endpoint = `${API_URL}/mark-opened?token=${encodeURIComponent(tok)}`;
-      try {
-        const res = await fetch(endpoint, {
-          method: "POST",
-          mode: "cors",
-          keepalive: true
-        });
-        return res.ok;
-      } catch {
-        return false;
-      }
+      const res = await fetch(endpoint, {
+        method: "POST",
+        mode: "cors",
+        keepalive: true
+      });
+      if (!res.ok) return null;
+      return res.json();
     }
 
     if (mode === "verify" && token) {
-      // Step 2: Shortener complete hone ke baad ka page
       timerEl.style.display = "none";
-      titleEl.textContent = "Verification Ready";
-      descEl.textContent = "Shortener step complete ho gaya. Neeche button tap karke Telegram open karo.";
+      titleEl.textContent = "Step Complete";
+      descEl.textContent = "Ab Telegram open karke apna link lo.";
       const tgUrl = `https://t.me/${encodeURIComponent(BOT_USERNAME)}?start=verify_${encodeURIComponent(token)}`;
       actionEl.innerHTML = `<a class="btn" href="${tgUrl}" rel="noopener noreferrer">Open Telegram</a>`;
-      statusEl.innerHTML = `<span class="ok">Token: ${token}</span>`;
-    } else if (token && rawShort && isSafeUrl(rawShort)) {
-      // Step 1: 15s timer -> mark-opened -> auto redirect to shortener
+    } else if (token) {
       let left = 15;
       let fired = false;
       timerEl.textContent = left;
       titleEl.textContent = "Security Timer";
-      descEl.textContent = "15 seconds ke baad shortener automatically open hoga. Tab band mat karo.";
-
-      // Render free tier cold start kam karne ke liye warm-up
+      descEl.textContent = "15 sec ke baad shortener automatically open hoga.";
       pingHealth();
 
       const interval = setInterval(async () => {
         left -= 1;
         timerEl.textContent = Math.max(left, 0);
-
         if (left === 5) pingHealth();
 
         if (left <= 0 && !fired) {
@@ -150,19 +122,18 @@
           titleEl.textContent = "Opening Shortener...";
           descEl.textContent = "Timestamp record ho raha hai...";
 
-          const ok = await markOpened(token);
-          statusEl.textContent = ok ? "Timestamp recorded. Redirecting..." : "Redirecting...";
-
-          setTimeout(() => {
-            window.location.replace(rawShort);
-          }, 400);
+          const data = await fetchShortenerAndMark(token).catch(() => null);
+          if (data && data.shortener_url) {
+            window.location.replace(data.shortener_url);
+          } else {
+            statusEl.innerHTML = `<span class="err">Link load nahi ho paya. Dobara try karo.</span>`;
+          }
         }
       }, 1000);
     } else {
       timerEl.style.display = "none";
-      titleEl.textContent = "Invalid or Expired Link";
+      titleEl.textContent = "Invalid Link";
       descEl.textContent = "Channel se naya link open karo.";
-      statusEl.innerHTML = `<span class="err">Missing or unsafe parameters</span>`;
     }
   </script>
 </body>
