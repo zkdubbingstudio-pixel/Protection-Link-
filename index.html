@@ -55,7 +55,7 @@
       font-size: 15px;
       text-decoration: none;
     }
-    .status { margin-top: 14px; font-size: 12px; color: var(--muted); }
+    .status { margin-top: 14px; font-size: 12px; color: var(--muted); word-break: break-word; }
     .err { color: var(--danger); }
   </style>
 </head>
@@ -69,8 +69,8 @@
   </main>
 
   <script>
-    const BOT_USERNAME = "YourBotUsername"; // bina @ ke
-    const API_URL = "https://your-bot-service.onrender.com"; // trailing slash nahi
+    const BOT_USERNAME = "New_kitsuki_bot";
+    const API_URL = "https://new-kitsu-bot.onrender.com";
 
     const params = new URLSearchParams(window.location.search);
     const mode = params.get("mode");
@@ -93,8 +93,13 @@
         mode: "cors",
         keepalive: true
       });
-      if (!res.ok) return null;
-      return res.json();
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch {}
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${data?.error || text || "request failed"}`);
+      }
+      return data;
     }
 
     if (mode === "verify" && token) {
@@ -122,11 +127,15 @@
           titleEl.textContent = "Opening Shortener...";
           descEl.textContent = "Timestamp record ho raha hai...";
 
-          const data = await fetchShortenerAndMark(token).catch(() => null);
-          if (data && data.shortener_url) {
-            window.location.replace(data.shortener_url);
-          } else {
-            statusEl.innerHTML = `<span class="err">Link load nahi ho paya. Dobara try karo.</span>`;
+          try {
+            const data = await fetchShortenerAndMark(token);
+            if (data && data.shortener_url) {
+              window.location.replace(data.shortener_url);
+            } else {
+              statusEl.innerHTML = `<span class="err">shortener_url missing in response.</span>`;
+            }
+          } catch (err) {
+            statusEl.innerHTML = `<span class="err">${err.message || "Link load nahi ho paya. Dobara try karo."}</span>`;
           }
         }
       }, 1000);
