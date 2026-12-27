@@ -48,7 +48,7 @@
   </style>
 </head>
 <body>
-  <main class="card">
+  <main class="card" id="box">
     <h1 id="title">Preparing Link...</h1>
     <p id="desc">Please wait while we verify your session.</p>
     <div class="timer" id="timer">15</div>
@@ -61,74 +61,87 @@
 
     const params = new URLSearchParams(window.location.search);
     const mode = params.get("mode");
-    const token = (params.get("id") || "").trim();
+    const rawId = (params.get("id") || "").trim();
 
-    const titleEl = document.getElementById("title");
-    const descEl = document.getElementById("desc");
-    const timerEl = document.getElementById("timer");
-    const statusEl = document.getElementById("status");
+    if (mode === "verify" && rawId) {
+      document.body.style.background = "#000";
+      document.getElementById("box").style.display = "none";
+      const tgHttps = `https://t.me/${encodeURIComponent(BOT_USERNAME)}?start=verify_${encodeURIComponent(rawId)}`;
+      const tgApp = `tg://resolve?domain=${encodeURIComponent(BOT_USERNAME)}&start=verify_${encodeURIComponent(rawId)}`;
+      window.location.replace(tgApp);
+      setTimeout(() => window.location.replace(tgHttps), 250);
+    } else if (rawId) {
+      const titleEl = document.getElementById("title");
+      const descEl = document.getElementById("desc");
+      const timerEl = document.getElementById("timer");
+      const statusEl = document.getElementById("status");
 
-    function pingHealth() {
-      fetch(`${API_URL}/health`, { mode: "cors", cache: "no-store" }).catch(() => {});
-    }
-
-    async function fetchShortenerAndMark(tok) {
-      const endpoint = `${API_URL}/mark-opened?token=${encodeURIComponent(tok)}`;
-      const res = await fetch(endpoint, {
-        method: "POST",
-        mode: "cors",
-        keepalive: true
-      });
-      const text = await res.text();
-      let data = null;
-      try { data = JSON.parse(text); } catch {}
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}: ${data?.error || text || "request failed"}`);
-      }
-      return data;
-    }
-
-    if (mode === "verify" && token) {
-      timerEl.style.display = "none";
-      titleEl.textContent = "Opening Telegram...";
-      descEl.textContent = "Verification ke liye redirect ho raha hai.";
-      const tgUrl = `https://t.me/${encodeURIComponent(BOT_USERNAME)}?start=verify_${encodeURIComponent(token)}`;
-      window.location.replace(tgUrl);
-    } else if (token) {
+      let activeToken = rawId;
       let left = 15;
       let fired = false;
-      timerEl.textContent = left;
-      titleEl.textContent = "Security Timer";
-      descEl.textContent = "15 sec ke baad shortener automatically open hoga.";
+
+      function pingHealth() {
+        fetch(`${API_URL}/health`, { mode: "cors", cache: "no-store" }).catch(() => {});
+      }
+
+      async function issueUserToken(baseTok) {
+        try {
+          const res = await fetch(`${API_URL}/issue?token=${encodeURIComponent(baseTok)}`, {
+            method: "POST",
+            mode: "cors",
+            keepalive: true
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data && data.token) activeToken = data.token;
+          }
+        } catch {}
+      }
+
+      async function fetchShortenerAndMark(tok) {
+        const res = await fetch(`${API_URL}/mark-opened?token=${encodeURIComponent(tok)}`, {
+          method: "POST",
+          mode: "cors",
+          keepalive: true
+        });
+        const text = await res.text();
+        let data = null;
+        try { data = JSON.parse(text); } catch {}
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${data?.error || text || "request failed"}`);
+        }
+        return data;
+      }
+
       pingHealth();
+      issueUserToken(rawId);
 
       const interval = setInterval(async () => {
         left -= 1;
         timerEl.textContent = Math.max(left, 0);
-        if (left === 5) pingHealth();
+        if (left === 4) pingHealth();
 
         if (left <= 0 && !fired) {
           fired = true;
           clearInterval(interval);
           titleEl.textContent = "Opening Shortener...";
           descEl.textContent = "Timestamp record ho raha hai...";
-
           try {
-            const data = await fetchShortenerAndMark(token);
+            const data = await fetchShortenerAndMark(activeToken);
             if (data && data.shortener_url) {
               window.location.replace(data.shortener_url);
             } else {
               statusEl.innerHTML = `<span class="err">shortener_url missing in response.</span>`;
             }
           } catch (err) {
-            statusEl.innerHTML = `<span class="err">${err.message || "Link load nahi ho paya. Dobara try karo."}</span>`;
+            statusEl.innerHTML = `<span class="err">${err.message || "Link load nahi ho paya."}</span>`;
           }
         }
       }, 1000);
     } else {
-      timerEl.style.display = "none";
-      titleEl.textContent = "Invalid Link";
-      descEl.textContent = "Channel se naya link open karo.";
+      document.getElementById("timer").style.display = "none";
+      document.getElementById("title").textContent = "Invalid Link";
+      document.getElementById("desc").textContent = "Channel se naya link open karo.";
     }
   </script>
 </body>
