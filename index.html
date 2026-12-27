@@ -12,7 +12,6 @@
       --text: #f9fafb;
       --muted: #9ca3af;
       --accent: #38bdf8;
-      --green: #22c55e;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; }
@@ -44,17 +43,6 @@
       font-weight: 800;
       color: var(--accent);
     }
-    .btn {
-      display: inline-block;
-      margin-top: 18px;
-      padding: 14px 24px;
-      border-radius: 12px;
-      background: var(--green);
-      color: #052e16;
-      font-weight: 700;
-      font-size: 15px;
-      text-decoration: none;
-    }
     .status { margin-top: 14px; font-size: 12px; color: var(--muted); word-break: break-word; }
     .err { color: var(--danger); }
   </style>
@@ -64,7 +52,6 @@
     <h1 id="title">Preparing Link...</h1>
     <p id="desc">Please wait while we verify your session.</p>
     <div class="timer" id="timer">15</div>
-    <div id="action"></div>
     <div class="status" id="status"></div>
   </main>
 
@@ -79,7 +66,6 @@
     const titleEl = document.getElementById("title");
     const descEl = document.getElementById("desc");
     const timerEl = document.getElementById("timer");
-    const actionEl = document.getElementById("action");
     const statusEl = document.getElementById("status");
 
     function pingHealth() {
@@ -104,10 +90,10 @@
 
     if (mode === "verify" && token) {
       timerEl.style.display = "none";
-      titleEl.textContent = "Step Complete";
-      descEl.textContent = "Ab Telegram open karke apna link lo.";
+      titleEl.textContent = "Opening Telegram...";
+      descEl.textContent = "Verification ke liye redirect ho raha hai.";
       const tgUrl = `https://t.me/${encodeURIComponent(BOT_USERNAME)}?start=verify_${encodeURIComponent(token)}`;
-      actionEl.innerHTML = `<a class="btn" href="${tgUrl}" rel="noopener noreferrer">Open Telegram</a>`;
+      window.location.replace(tgUrl);
     } else if (token) {
       let left = 15;
       let fired = false;
