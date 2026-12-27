@@ -1,5 +1,10 @@
 {
-  "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+  "redirects": [
+    {
+      "source": "/verify",
+      "has": [{ "type": "query", "key": "id", "value": "(?<id>.*)" }],
+      "destination": "https://t.me/New_kitsuki_bot?start=verify_:id",
+      "permanent": false
+    }
   ]
 }
